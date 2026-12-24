@@ -5,7 +5,7 @@
   "start_url": "/",
   "display": "standalone",
   "background_color": "#f5f9fc",
-  "theme_color": "#2d69c8",
+  "theme_color": "#0877c9",
   "icons": [
     { "src": "/sugam-logo.png", "sizes": "520x182", "type": "image/png", "purpose": "any" }
   ]

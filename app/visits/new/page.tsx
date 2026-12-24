@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell, PageHeading } from "@/components/app-shell";
-import { firstOf } from "@/lib/format";
+import { firstOf, initials } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 type Patient = { id: string; patient_number: string; name: string; phone: string; gender: string | null };
@@ -86,23 +86,21 @@ export default function NewVisitPage() {
 
   const patient = patients.find((item) => item.id === patientId);
   return (
-    <AppShell active="Patients">
-      <button className="back-link" onClick={() => router.back()}>Back</button>
-      <PageHeading title="New visit" />
+    <AppShell active="Patients" crumb="New visit">
+      <button className="back-link" onClick={() => router.back()}>← Back</button>
+      <PageHeading eyebrow="Clinical record" title="Start a new visit" description="Notes, prescription and payment are saved together to this patient’s history." />
       <form onSubmit={saveVisit} className="visit-form">
-        <label>Patient<select value={patientId} onChange={(event) => setPatientId(event.target.value)} required><option value="">Select patient</option>{patients.map((item) => <option value={item.id} key={item.id}>{item.name}, {item.patient_number}</option>)}</select></label>
-        {patient && <p className="hint">{[patient.phone, patient.gender].filter(Boolean).join(", ")}</p>}
-        {previous && <div className="previous-visit"><h2>Last time (visit {previous.visit_number})</h2><p>{previous.consultation}</p><h3>Prescription</h3><p>{previous.prescription}</p></div>}
-        <div className="notes-heading"><label htmlFor="notes">Consultation notes</label><div><button type="button" className={`text-button ${listening ? "recording" : ""}`} onClick={toggleVoice}>{listening ? "Stop dictation" : "Dictate"}</button><button type="button" className={`text-button ${sarvamRecording ? "recording" : ""}`} onClick={toggleSarvam}>{sarvamRecording ? "Stop recording" : "Record with Sarvam"}</button></div></div>
-        <textarea id="notes" rows={9} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Symptoms, observations and advice" required />
-        <label>Prescription<textarea rows={5} value={medicine} onChange={(event) => setMedicine(event.target.value)} placeholder="Medicine, dose and how often" required /></label>
-        <div className="form-row">
-          <label>Medicine value (₹)<input type="number" min="0" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} required /></label>
-          <label>Paid now (₹)<input type="number" min="0" step="0.01" value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} /></label>
-          <label>Paid by<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label>
-        </div>
-        <button className="primary-button" disabled={saving}>{saving ? "Saving…" : "Save and send to pharmacy"}</button>
-      </form>
+        <section className="panel visit-card"><div className="panel-heading"><div><h2>Patient</h2><p>Choose the patient for this consultation.</p></div></div>
+        <div className="visit-card-body"><select aria-label="Patient" value={patientId} onChange={(event) => setPatientId(event.target.value)} required><option value="">Select patient</option>{patients.map((item) => <option value={item.id} key={item.id}>{item.name} · {item.patient_number}</option>)}</select>{patient && <div className="selected-patient"><div className="patient-avatar blue">{initials(patient.name)}</div><div><strong>{patient.name}</strong><span>{patient.patient_number} · {patient.phone} · {patient.gender || "Gender not recorded"}</span></div></div>}</div></section>
+        <div className="visit-columns">
+        <section className="panel visit-card"><div className="panel-heading"><div><h2>Consultation notes</h2><p>Type or dictate the final clinical record.</p></div><div className="voice-actions"><button type="button" className={`voice-button ${listening ? "listening" : ""}`} onClick={toggleVoice}>{listening ? "● Stop dictation" : "Dictate"}</button><button type="button" className={`voice-button sarvam-button ${sarvamRecording ? "listening" : ""}`} onClick={toggleSarvam}>{sarvamRecording ? "● Stop recording" : "Record (Sarvam)"}</button></div></div>
+        <div className="visit-card-body">{previous && <div className="previous-context"><span>Previous visit #{previous.visit_number}</span><p>{previous.consultation}</p><small>Previous prescription: {previous.prescription}</small></div>}<textarea aria-label="Consultation notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="What brought the patient in today? Record symptoms, observations, and clinical notes..." required /></div></section>
+        <section className="panel visit-card prescription-card"><div className="panel-heading"><div><h2>Prescription</h2><p>Free-text medicine instructions for this visit.</p></div></div>
+        <div className="visit-card-body"><textarea aria-label="Prescription" value={medicine} onChange={(event) => setMedicine(event.target.value)} placeholder="Medicine A – 10 drops twice daily..." required /><label className="value-label">Medicine value (₹)<input type="number" min="0" step="0.01" value={value} onChange={(event) => setValue(event.target.value)} placeholder="0.00" required /></label></div></section></div>
+        <section className="panel payment-card"><div className="panel-heading"><div><h2>Payment received</h2><p>Optional. The pharmacy can record payment later.</p></div></div>
+        <div className="payment-fields"><label>Amount received (₹)<input type="number" min="0" step="0.01" value={paidAmount} onChange={(event) => setPaidAmount(event.target.value)} placeholder="0.00" /></label><label>Payment method<select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="bank_transfer">Bank transfer</option></select></label></div></section>
+        <div className="visit-actions"><p>Saving records the visit and adds the prescription to the pharmacy queue.</p><button className="primary-button" disabled={saving}>{saving ? "Saving visit…" : "Save visit & send to pharmacy →"}</button></div>
+        </form>
       {notice && <div className="toast" role="status">{notice}</div>}
     </AppShell>
   );

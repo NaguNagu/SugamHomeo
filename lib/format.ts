@@ -1,3 +1,10 @@
+/** Up to two initials, tolerant of extra spaces and "Dr." style prefixes. */
+export function initials(name: string) {
+  const parts = name.replace(/^dr\.?\s+/i, "").trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "–";
+  return parts.slice(0, 2).map((part) => part[0]).join("").toUpperCase();
+}
+
 /** Completed years, or null when no date of birth is recorded. */
 export function ageFrom(dob: string | null | undefined) {
   if (!dob) return null;
@@ -9,7 +16,7 @@ export function ageFrom(dob: string | null | undefined) {
 
 export function ageGender(dob: string | null | undefined, gender: string | null | undefined) {
   const age = ageFrom(dob);
-  return [age === null ? null : `${age} yrs`, gender].filter(Boolean).join(", ") || "Not recorded";
+  return [age === null ? null : `${age} yrs`, gender].filter(Boolean).join(" · ") || "Not recorded";
 }
 
 /** "no_show" -> "No show" */
@@ -30,5 +37,7 @@ export function shortDate(value: string) {
 export function firstOf<T>(value: T | T[] | null | undefined): T | undefined {
   return (Array.isArray(value) ? value[0] : value) ?? undefined;
 }
+
+export const tones = ["blue", "maroon", "green", "gold"];
 
 export const LOAD_ERROR = "We couldn’t load the latest records. Check your connection and refresh the page.";
