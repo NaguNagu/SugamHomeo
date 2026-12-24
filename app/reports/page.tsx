@@ -2,12 +2,47 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AppShell, PageHeading, Stat } from "@/components/app-shell";
+import { firstOf, LOAD_ERROR, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 export default function ReportsPage() {
   const router = useRouter();
-  const [metrics, setMetrics] = useState({ patients: "—", visits: "—", payments: "—" });
-  useEffect(() => { async function load() { if (!supabase) return; const { data: session } = await supabase.auth.getSession(); if (!session.session) { router.replace("/login"); return; } const { data: profile } = await supabase.from("profiles").select("role").eq("id", session.session.user.id).maybeSingle(); if (profile?.role !== "doctor") { router.replace("/pharmacy"); return; } const [patients, visits, payments] = await Promise.all([supabase.from("patients").select("id", { count: "exact", head: true }), supabase.from("visits").select("id", { count: "exact", head: true }), supabase.from("payments").select("amount")]); const total = (payments.data || []).reduce((sum, payment) => sum + Number(payment.amount || 0), 0); setMetrics({ patients: String(patients.count ?? 0), visits: String(visits.count ?? 0), payments: `₹${total.toLocaleString("en-IN")}` }); } load(); }, [router]);
-  return <main className="reports-shell"><header className="topbar"><div className="mobile-brand"><span className="mobile-mark">S</span><strong>Sugam Homeo</strong></div><div className="breadcrumb"><span>Manage</span><b>/</b><strong>Reports</strong></div><div className="top-actions"><button className="icon-button" aria-label="Toggle theme" onClick={() => document.documentElement.classList.toggle("dark")}>☾</button><div className="top-avatar">DS</div></div></header><div className="page-content"><button className="back-link" onClick={() => router.push("/")}>← Back to overview</button><div className="welcome-row"><div><p className="eyebrow">Practice insights</p><h1>Reports</h1><p className="subheading">A simple view of your clinic&apos;s recorded activity.</p></div></div><div className="stats-grid"><Stat label="Total patients" value={metrics.patients} tone="blue" /><Stat label="Total visits" value={metrics.visits} tone="maroon" /><Stat label="Payments recorded" value={metrics.payments} tone="green" /><Stat label="Clinic location" value="Salem" tone="gold" /></div><section className="panel report-note"><div className="panel-heading"><div><h2>Reporting foundation</h2><p>These numbers are read from the shared Supabase records and will grow with the visit history.</p></div></div><div className="report-note-body"><span>Next reporting layer</span><strong>Revenue by period, visit trends, pharmacy turnaround, and outstanding balances.</strong><p>No clinical decision-making is automated by Sugam Homeo.</p></div></section></div></main>;
+  const [metrics, setMetrics] = useState({ patients: "–", visits: "–", payments: "–", outstanding: "–" });
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    async function load() {
+      if (!supabase) return;
+      const { data: session } = await supabase.auth.getSession();
+      if (!session.session) { router.replace("/login"); return; }
+      const { data: profile } = await supabase.from("profiles").select("role").eq("id", session.session.user.id).maybeSingle();
+      if (profile?.role !== "doctor") { router.replace("/pharmacy"); return; }
+      const [patients, visits] = await Promise.all([
+        supabase.from("patients").select("id", { count: "exact", head: true }),
+        supabase.from("visits").select("prescriptions(medicine_value),payments(amount)", { count: "exact" }),
+      ]);
+      if (patients.error || visits.error) { setLoadError(LOAD_ERROR); return; }
+      let received = 0;
+      let outstanding = 0;
+      for (const visit of visits.data as any[]) {
+        const paid = (visit.payments || []).reduce((sum: number, payment: { amount: number }) => sum + Number(payment.amount || 0), 0);
+        received += paid;
+        outstanding += Math.max(0, Number(firstOf<any>(visit.prescriptions)?.medicine_value || 0) - paid);
+      }
+      setMetrics({ patients: String(patients.count ?? 0), visits: String(visits.count ?? 0), payments: rupees(received), outstanding: rupees(outstanding) });
+    }
+    load();
+  }, [router]);
+  return (
+    <AppShell active="Reports">
+      <PageHeading eyebrow="Practice insights" title="Reports" description="Totals across all of your clinic’s records." />
+      {loadError && <p className="form-error page-error" role="alert">{loadError}</p>}
+      <div className="stats-grid">
+        <Stat label="Total patients" value={metrics.patients} detail="Registered in the clinic" icon="patients" tone="blue" />
+        <Stat label="Total visits" value={metrics.visits} detail="All recorded visits" icon="calendar" tone="maroon" />
+        <Stat label="Payments received" value={metrics.payments} detail="Across all visits" icon="payments" tone="green" />
+        <Stat label="Outstanding" value={metrics.outstanding} detail="Medicine value not yet paid" icon="clock" tone="gold" />
+      </div>
+    </AppShell>
+  );
 }
-function Stat({ label, value, tone }: { label: string; value: string; tone: string }) { return <article className="stat-card"><div className={`stat-icon ${tone}`}>◫</div><div><p>{label}</p><strong>{value}</strong><span>From live clinic records</span></div></article>; }
