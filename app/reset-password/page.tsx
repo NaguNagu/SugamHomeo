@@ -1,8 +1,11 @@
 "use client";
 
-import Image from "next/image";
+import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AuthLayout } from "@/components/auth-layout";
+import { PasswordInput } from "@/components/password-input";
+import { isServiceError, SERVICE_DOWN } from "@/lib/auth-errors";
 import { supabase } from "@/lib/supabase";
 
 export default function ResetPasswordPage() {
@@ -46,7 +49,7 @@ export default function ResetPasswordPage() {
     const { error: updateError } = await supabase.auth.updateUser({ password });
     setLoading(false);
     if (updateError) {
-      setError("We couldn’t update your password. Request a new reset link and try again.");
+      setError(isServiceError(updateError) ? SERVICE_DOWN : updateError.code === "same_password" ? "Choose a password you haven’t used for this account." : updateError.code === "weak_password" ? "That password is too weak. Use a longer mix of letters, numbers and symbols." : "We couldn’t update your password. Request a new reset link and try again.");
       return;
     }
     await supabase.auth.signOut();
@@ -54,5 +57,18 @@ export default function ResetPasswordPage() {
     setTimeout(() => router.replace("/login"), 1200);
   }
 
-  return <main className="login-shell"><div className="login-art"><div className="login-art-inner"><span className="art-kicker">Secure access</span><h1>Back to<br /><em>care.</em></h1><p>Choose a new password for your Sugam Homeo account.</p><div className="art-line" /></div></div><section className="login-panel"><div className="login-brand"><div className="login-logo"><Image src="/sugam-logo.png" alt="Sugam Homeo" width={112} height={39} priority /></div><div><strong>Sugam Homeo</strong><span>Practice companion</span></div></div><div className="login-copy"><span className="eyebrow">Account recovery</span><h2>Create a new password</h2><p>Use at least 8 characters and keep it private.</p></div><form onSubmit={handleSubmit} className="login-form"><label>New password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter a new password" required minLength={8} autoComplete="new-password" /></label><label>Confirm new password<input type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat the new password" required minLength={8} autoComplete="new-password" /></label>{error && <p className="form-error" role="alert">{error}</p>}{message && <p className="form-success" role="status">{message}</p>}<button className="primary-button login-button" disabled={loading || Boolean(message)}>{loading ? "Updating…" : "Update password"}<span>→</span></button></form><a className="login-back-link" href="/login">← Back to sign in</a></section></main>;
+  return (
+    <AuthLayout title="Choose a new password" description="Use at least 8 characters.">
+      <form onSubmit={handleSubmit} className="login-form">
+        <label htmlFor="new-password">New password</label>
+        <PasswordInput id="new-password" value={password} onChange={setPassword} placeholder="Enter a new password" minLength={8} autoComplete="new-password" />
+        <label htmlFor="confirm-password">Confirm new password</label>
+        <PasswordInput id="confirm-password" value={confirmPassword} onChange={setConfirmPassword} placeholder="Repeat the new password" minLength={8} autoComplete="new-password" />
+        {error && <p className="form-error" role="alert">{error}</p>}
+        {message && <p className="form-success" role="status">{message}</p>}
+        <button className="primary-button login-button" disabled={loading || Boolean(message)}>{loading ? "Updating…" : "Update password"}</button>
+      </form>
+      <Link className="login-back-link" href="/login">Back to sign in</Link>
+    </AuthLayout>
+  );
 }

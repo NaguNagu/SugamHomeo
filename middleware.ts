@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const protectedRoutes = ["/", "/appointments", "/visits", "/patients", "/pharmacy", "/reports", "/settings"];
+const protectedRoutes = ["/", "/appointments", "/visits", "/patients", "/pharmacy", "/payments", "/reports", "/settings"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -26,4 +26,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sugam-logo.png|api/transcribe|api/health).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sugam-logo.png|sugam-sign.png|api/transcribe|api/health).*)"] };

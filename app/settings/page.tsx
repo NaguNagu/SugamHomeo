@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AppShell, PageHeading } from "@/components/app-shell";
 import { supabase } from "@/lib/supabase";
 
 export default function SettingsPage() {
@@ -16,29 +17,35 @@ export default function SettingsPage() {
       const { data: profile } = await supabase.from("profiles").select("role").eq("id", session.session.user.id).maybeSingle();
       if (profile?.role !== "doctor") { router.replace("/pharmacy"); return; }
       const response = await fetch("/api/health");
-      if (response.ok) {
-        const health = await response.json();
-        setConnections({ supabase: Boolean(health.supabaseConfigured), sarvam: Boolean(health.sarvamConfigured) });
-      }
+      const health = await response.json().catch(() => null);
+      if (health) setConnections({ supabase: Boolean(health.supabaseReachable), sarvam: Boolean(health.sarvamConfigured) });
     }
     checkAccess();
   }, [router]);
 
   return (
-    <main className="reports-shell">
-      <header className="topbar"><div className="mobile-brand"><span className="mobile-mark">S</span><strong>Sugam Homeo</strong></div><div className="breadcrumb"><span>Manage</span><b>/</b><strong>Settings</strong></div><div className="top-actions"><button className="icon-button" aria-label="Toggle theme" onClick={() => document.documentElement.classList.toggle("dark")}>☾</button><div className="top-avatar">DS</div></div></header>
-      <div className="page-content">
-        <button className="back-link" onClick={() => router.push("/")}>← Back to overview</button>
-        <div className="welcome-row"><div><p className="eyebrow">Practice setup</p><h1>Settings</h1><p className="subheading">Your clinic details and service connections.</p></div></div>
-        <div className="settings-grid">
-          <section className="panel settings-card"><div className="panel-heading"><div><h2>Clinic profile</h2><p>Shown on patient-facing and operational records.</p></div></div><div className="settings-body"><div><span>Clinic</span><strong>Sugam Homeo</strong></div><div><span>Address</span><strong>176, Trichy Main Rd, next to Swarnam General Store, Sendarapatti, Gugai, Salem (M.Corp.), Tamil Nadu 636006</strong></div><div><span>Phone</span><strong>9343711359 · 7204744400</strong></div><div><span>Timezone</span><strong>Asia/Kolkata</strong></div></div></section>
-          <section className="panel settings-card"><div className="panel-heading"><div><h2>Connections</h2><p>Service status for this deployment.</p></div></div><div className="settings-body"><Connection name="Supabase" connected={connections.supabase} fallback="Not configured" /><Connection name="Sarvam AI" connected={connections.sarvam} fallback="API key required" /><div className="connection-row"><span className="status-dot" /><strong>Authentication</strong><span className="connected">Configured</span></div></div></section>
-        </div>
-      </div>
-    </main>
+    <AppShell active="Settings">
+      <PageHeading title="Settings" />
+      <section>
+        <div className="section-heading"><h2>Clinic</h2></div>
+        <dl className="details">
+          <div><dt>Name</dt><dd>Sugam Homeo</dd></div>
+          <div><dt>Address</dt><dd>176, Trichy Main Rd, next to Swarnam General Store, Sendarapatti, Gugai, Salem (M.Corp.), Tamil Nadu 636006</dd></div>
+          <div><dt>Phone</dt><dd>9343711359, 7204744400</dd></div>
+          <div><dt>Time zone</dt><dd>Asia/Kolkata</dd></div>
+        </dl>
+      </section>
+      <section>
+        <div className="section-heading"><h2>Connections</h2></div>
+        <dl className="details">
+          <Connection name="Database and sign-in" connected={connections.supabase} fallback="Not reachable" />
+          <Connection name="Sarvam voice notes" connected={connections.sarvam} fallback="API key required" />
+        </dl>
+      </section>
+    </AppShell>
   );
 }
 
 function Connection({ name, connected, fallback }: { name: string; connected: boolean; fallback: string }) {
-  return <div className="connection-row"><span className={`status-dot ${connected ? "" : "muted-dot"}`} /><strong>{name}</strong><span className={connected ? "connected" : "pending"}>{connected ? "Connected" : fallback}</span></div>;
+  return <div><dt>{name}</dt><dd className={connected ? undefined : "due"}>{connected ? "Connected" : fallback}</dd></div>;
 }

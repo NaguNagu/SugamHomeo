@@ -1,8 +1,11 @@
 "use client";
 
-import Image from "next/image";
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AuthLayout } from "@/components/auth-layout";
+import { PasswordInput } from "@/components/password-input";
+import { isServiceError, SERVICE_DOWN, signInMessage } from "@/lib/auth-errors";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginPage() {
@@ -26,14 +29,20 @@ export default function LoginPage() {
     }
     setLoading(true);
     setError("");
-    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (signInError) {
-      setError("We couldn’t sign you in. Check the email and password, then try again.");
+      setError(signInMessage(signInError));
       setLoading(false);
       return;
     }
     const { data: profile, error: profileError } = await supabase.from("profiles").select("role").eq("id", signInData.user.id).maybeSingle();
-    if (profileError || !profile?.role) {
+    if (profileError) {
+      await supabase.auth.signOut();
+      setError(isServiceError(profileError) ? SERVICE_DOWN : "Your password was accepted, but your clinic profile couldn’t be loaded. Contact the clinic administrator.");
+      setLoading(false);
+      return;
+    }
+    if (!profile?.role) {
       await supabase.auth.signOut();
       setError("This account is not provisioned for Sugam Homeo. Contact the clinic administrator.");
       setLoading(false);
@@ -42,5 +51,17 @@ export default function LoginPage() {
     router.replace(profile.role === "pharmacist" ? "/pharmacy" : "/");
   }
 
-  return <main className="login-shell"><div className="login-art"><div className="login-art-inner"><span className="art-kicker">A calmer way to care</span><h1>Every visit,<br /><em>remembered.</em></h1><p>Secure patient records for the Sugam Homeo practice.</p><div className="art-line" /></div></div><section className="login-panel"><div className="login-brand"><div className="login-logo"><Image src="/sugam-logo.png" alt="Sugam Homeo" width={112} height={39} priority /></div><div><strong>Sugam Homeo</strong><span>Practice companion</span></div></div><div className="login-copy"><span className="eyebrow">Welcome back</span><h2>Sign in to your workspace</h2><p>Use your clinic account to continue.</p></div><form onSubmit={handleSubmit} className="login-form"><label>Email address<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@sugam.com" required autoComplete="email" /></label><div className="password-label-row"><label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required autoComplete="current-password" /></label><a href="/forgot-password">Forgot password?</a></div>{error && <p className="form-error" role="alert">{error}</p>}<button className="primary-button login-button" disabled={loading}>{loading ? "Signing in…" : "Sign in"}<span>→</span></button></form><p className="login-footer">Need access? Contact the clinic administrator.</p></section></main>;
+  return (
+    <AuthLayout title="Staff sign in">
+      <form onSubmit={handleSubmit} className="login-form">
+        <label htmlFor="email">Email address</label>
+        <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required autoComplete="email" />
+        <div className="password-label-row"><label htmlFor="password">Password</label><Link href="/forgot-password">Forgot password?</Link></div>
+        <PasswordInput id="password" value={password} onChange={setPassword} placeholder="Enter your password" autoComplete="current-password" />
+        {error && <p className="form-error" role="alert">{error}</p>}
+        <button className="primary-button login-button" disabled={loading}>{loading ? "Signing in…" : "Sign in"}</button>
+      </form>
+      <p className="login-footer">Need access? Contact the clinic administrator.</p>
+    </AuthLayout>
+  );
 }
