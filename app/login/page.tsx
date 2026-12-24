@@ -52,7 +52,7 @@ export default function LoginPage() {
   }
 
   return (
-    <AuthLayout kicker="A calmer way to care" headline="Every visit," emphasis="remembered." tagline="Secure patient records for the Sugam Homeo practice." eyebrow="Welcome back" title="Sign in to your workspace" description="Use your clinic account to continue.">
+    <AuthLayout title="Staff sign in">
       <form onSubmit={handleSubmit} className="login-form">
         <label htmlFor="email">Email address</label>
         <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required autoComplete="email" />

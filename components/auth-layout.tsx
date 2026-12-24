@@ -1,15 +1,22 @@
 import Image from "next/image";
 import { ReactNode } from "react";
 
-export function AuthLayout({ kicker, headline, emphasis, tagline, eyebrow, title, description, children }: { kicker: string; headline: string; emphasis: string; tagline: string; eyebrow: string; title: string; description: string; children: ReactNode }) {
+export function AuthLayout({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <main className="login-shell">
-      <div className="login-art"><div className="login-art-inner"><span className="art-kicker">{kicker}</span><p className="art-headline">{headline}<br /><em>{emphasis}</em></p><p>{tagline}</p><div className="art-line" /></div></div>
-      <section className="login-panel">
-        <div className="login-brand"><Image className="brand-logo" src="/sugam-logo.png" alt="Dr. Sugam, we care and cure" width={137} height={48} priority /><div><strong>Sugam Homeo</strong><span>Practice companion</span></div></div>
-        <div className="login-copy"><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>
+    <div className="login-shell">
+      <aside className="signboard">
+        <Image src="/sugam-sign.png" alt="Dr. Sugam, we care and cure" width={459} height={131} priority />
+        <address>
+          <p>176, Trichy Main Road<br />Gugai, Salem 636006</p>
+          <p>9343711359<br />7204744400</p>
+          <p>Open 8 am to 8 pm</p>
+        </address>
+      </aside>
+      <main className="login-panel">
+        <h1>{title}</h1>
+        {description && <p className="login-intro">{description}</p>}
         {children}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -1,9 +1,8 @@
 "use client";
 
 import { ReactNode, useEffect, useRef } from "react";
-import { Icon } from "./icon";
 
-export function Modal({ eyebrow, title, description, onClose, children }: { eyebrow: string; title: string; description?: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, description, onClose, children }: { title: string; description?: string; onClose: () => void; children: ReactNode }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   const cardRef = useRef<HTMLElement>(null);
@@ -31,8 +30,7 @@ export function Modal({ eyebrow, title, description, onClose, children }: { eyeb
   return (
     <div className="modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" ref={cardRef}>
-        <button type="button" className="modal-close" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
-        <span className="eyebrow">{eyebrow}</span>
+        <button type="button" className="modal-close" onClick={onClose}>Close</button>
         <h2 id="modal-title">{title}</h2>
         {description && <p>{description}</p>}
         {children}

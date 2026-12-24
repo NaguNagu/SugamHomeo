@@ -25,15 +25,27 @@ export default function SettingsPage() {
 
   return (
     <AppShell active="Settings">
-      <PageHeading eyebrow="Practice setup" title="Settings" description="Your clinic details and service connections." />
-        <div className="settings-grid">
-          <section className="panel settings-card"><div className="panel-heading"><div><h2>Clinic profile</h2><p>Shown on patient-facing and operational records.</p></div></div><div className="settings-body"><div><span>Clinic</span><strong>Sugam Homeo</strong></div><div><span>Address</span><strong>176, Trichy Main Rd, next to Swarnam General Store, Sendarapatti, Gugai, Salem (M.Corp.), Tamil Nadu 636006</strong></div><div><span>Phone</span><strong>9343711359 · 7204744400</strong></div><div><span>Timezone</span><strong>Asia/Kolkata</strong></div></div></section>
-          <section className="panel settings-card"><div className="panel-heading"><div><h2>Connections</h2><p>Live status of the services this app uses.</p></div></div><div className="settings-body"><Connection name="Database and sign-in" connected={connections.supabase} fallback="Not reachable" /><Connection name="Sarvam voice notes" connected={connections.sarvam} fallback="API key required" /></div></section>
-        </div>
+      <PageHeading title="Settings" />
+      <section>
+        <div className="section-heading"><h2>Clinic</h2></div>
+        <dl className="details">
+          <div><dt>Name</dt><dd>Sugam Homeo</dd></div>
+          <div><dt>Address</dt><dd>176, Trichy Main Rd, next to Swarnam General Store, Sendarapatti, Gugai, Salem (M.Corp.), Tamil Nadu 636006</dd></div>
+          <div><dt>Phone</dt><dd>9343711359, 7204744400</dd></div>
+          <div><dt>Time zone</dt><dd>Asia/Kolkata</dd></div>
+        </dl>
+      </section>
+      <section>
+        <div className="section-heading"><h2>Connections</h2></div>
+        <dl className="details">
+          <Connection name="Database and sign-in" connected={connections.supabase} fallback="Not reachable" />
+          <Connection name="Sarvam voice notes" connected={connections.sarvam} fallback="API key required" />
+        </dl>
+      </section>
     </AppShell>
   );
 }
 
 function Connection({ name, connected, fallback }: { name: string; connected: boolean; fallback: string }) {
-  return <div className="connection-row"><span className={`status-dot ${connected ? "" : "muted-dot"}`} /><strong>{name}</strong><span className={connected ? "connected" : "pending"}>{connected ? "Connected" : fallback}</span></div>;
+  return <div><dt>{name}</dt><dd className={connected ? undefined : "due"}>{connected ? "Connected" : fallback}</dd></div>;
 }

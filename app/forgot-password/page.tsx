@@ -33,7 +33,7 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout kicker="Secure access" headline="A fresh" emphasis="start." tagline="Recover your Sugam Homeo clinic account securely." eyebrow="Account recovery" title="Reset your password" description="Enter your clinic email and we’ll send a secure reset link.">
+    <AuthLayout title="Reset your password" description="Enter your clinic email and we’ll send you a reset link.">
       <form onSubmit={handleSubmit} className="login-form">
         <label htmlFor="email">Email address</label>
         <input id="email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" required autoComplete="email" />
@@ -41,7 +41,7 @@ export default function ForgotPasswordPage() {
         {message && <p className="form-success" role="status">{message}</p>}
         <button className="primary-button login-button" disabled={loading}>{loading ? "Sending…" : "Send reset link"}</button>
       </form>
-      <Link className="login-back-link" href="/login">← Back to sign in</Link>
+      <Link className="login-back-link" href="/login">Back to sign in</Link>
     </AuthLayout>
   );
 }

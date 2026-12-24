@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppShell, PageHeading, Stat } from "@/components/app-shell";
-import { Icon } from "@/components/icon";
+import { AppShell, PageHeading, Figure } from "@/components/app-shell";
 import { Modal } from "@/components/modal";
 import { firstOf, label, LOAD_ERROR, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
@@ -72,31 +71,31 @@ export default function PharmacyPage() {
   const filteredRows = useMemo(() => { const value = query.trim().toLowerCase(); return value ? rows.filter((row) => `${row.patient} ${row.patientId} ${row.medicine}`.toLowerCase().includes(value)) : rows; }, [rows, query]);
   return (
     <AppShell active="Pharmacy">
-      <PageHeading eyebrow="Operations" title="Pharmacy desk" description="Prepare, collect payment for and dispatch medication." action={<button className="secondary-button" onClick={() => setRefreshKey((current) => current + 1)}>↻ Refresh queue</button>} />
+      <PageHeading title="Pharmacy" action={<button className="secondary-button" onClick={() => setRefreshKey((current) => current + 1)}>Refresh</button>} />
       {loadError && <p className="form-error page-error" role="alert">{loadError}</p>}
-      <div className="stats-grid three">
-        <Stat label="Pending dispatches" value={String(stats.pending)} detail="Waiting for action" icon="clock" tone="blue" />
-        <Stat label="Dispatched" value={String(stats.dispatched)} detail="In the latest 25 records" icon="check" tone="green" />
-        <Stat label="Payments recorded" value={rupees(stats.payments)} detail="For the latest 25 records" icon="payments" tone="gold" />
-      </div>
-      <section className="panel dispatch-panel">
-        <div className="panel-heading"><div><h2>Dispatch queue</h2><p>Prescriptions waiting for action, and completed dispatches</p></div><span className="queue-badge">{stats.pending} active</span></div>
-        <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search patient or medicine" aria-label="Search pharmacy queue" /></label>
-        <div className="dispatch-table">
-          <div className="dispatch-head"><span>Patient &amp; visit</span><span>Medication</span><span>Value</span><span>Status</span><span /></div>
+      <dl className="figures">
+        <Figure label="To dispatch" value={String(stats.pending)} due={stats.pending > 0} />
+        <Figure label="Dispatched" value={String(stats.dispatched)} />
+        <Figure label="Payments recorded" value={rupees(stats.payments)} />
+      </dl>
+      <section>
+        <div className="section-heading"><h2>Latest 25 prescriptions</h2></div>
+        <input type="search" className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find by patient or medicine" aria-label="Search pharmacy queue" />
+        {filteredRows.length > 0 && <div className="table dispatch-table">
+          <div className="table-head"><span>Patient</span><span>Medicine</span><span>Value</span><span>Status</span><span /></div>
           {filteredRows.map((row) => (
-            <div className="dispatch-row" key={row.id}>
-              <div><strong>{row.patient}</strong><span>{row.patientId} · {row.visit}</span></div>
-              <span className="medicine-cell">{row.medicine}</span><strong>{row.amount}</strong>
-              <span><span className={`pill ${row.status}`}>{label(row.status)}</span></span>
-              {isOpen(row.status) ? <button className="process-button" onClick={() => openProcess(row)}>Process →</button> : <span className="dispatch-method">{methodNames[row.method] || "–"}</span>}
+            <div className="table-row" key={row.id}>
+              <div><strong>{row.patient}</strong><span>{row.patientId}, {row.visit.toLowerCase()}</span></div>
+              <span className="medicine">{row.medicine}</span><strong>{row.amount}</strong>
+              <span className={`status ${row.status}`}>{label(row.status)}</span>
+              {isOpen(row.status) ? <button className="row-button" onClick={() => openProcess(row)}>Dispatch</button> : <span>{methodNames[row.method] || ""}</span>}
             </div>
           ))}
-        </div>
-        {!filteredRows.length && <div className="empty-state">{loading ? "Loading queue…" : query ? "No dispatches match your search." : "No medication dispatches are waiting."}</div>}
+        </div>}
+        {!filteredRows.length && <p className="empty-state">{loading ? "Loading prescriptions…" : query ? "Nothing matches your search." : "No prescriptions yet."}</p>}
       </section>
       {selected && (
-        <Modal eyebrow="Dispatch" title={selected.patient} description={`${selected.patientId} · ${selected.medicine} · ${selected.amount}`} onClose={() => setSelected(null)}>
+        <Modal title={`Dispatch to ${selected.patient}`} description={`${selected.medicine} (${selected.amount})`} onClose={() => setSelected(null)}>
           <form className="patient-form" onSubmit={(event) => { event.preventDefault(); process(); }}>
             <label>Dispatch method<select value={dispatchMethod} onChange={(event) => setDispatchMethod(event.target.value)}>{Object.entries(methodNames).map(([value, name]) => <option value={value} key={value}>{name}</option>)}</select></label>
             {dispatchMethod === "courier" && <><label>Courier name<input value={courier} onChange={(event) => setCourier(event.target.value)} required /></label><label>AWB number <span className="optional">Optional</span><input value={awb} onChange={(event) => setAwb(event.target.value)} /></label></>}

@@ -58,7 +58,7 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <AuthLayout kicker="Secure access" headline="Back to" emphasis="care." tagline="Choose a new password for your Sugam Homeo account." eyebrow="Account recovery" title="Create a new password" description="Use at least 8 characters and keep it private.">
+    <AuthLayout title="Choose a new password" description="Use at least 8 characters.">
       <form onSubmit={handleSubmit} className="login-form">
         <label htmlFor="new-password">New password</label>
         <PasswordInput id="new-password" value={password} onChange={setPassword} placeholder="Enter a new password" minLength={8} autoComplete="new-password" />
@@ -68,7 +68,7 @@ export default function ResetPasswordPage() {
         {message && <p className="form-success" role="status">{message}</p>}
         <button className="primary-button login-button" disabled={loading || Boolean(message)}>{loading ? "Updating…" : "Update password"}</button>
       </form>
-      <Link className="login-back-link" href="/login">← Back to sign in</Link>
+      <Link className="login-back-link" href="/login">Back to sign in</Link>
     </AuthLayout>
   );
 }

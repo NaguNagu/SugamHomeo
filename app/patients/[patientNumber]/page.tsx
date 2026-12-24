@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, PageHeading } from "@/components/app-shell";
 import { Modal } from "@/components/modal";
-import { ageGender, firstOf, initials, label, rupees, shortDate } from "@/lib/format";
+import { ageGender, firstOf, label, rupees, shortDate } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 type Patient = { id: string; patient_number: string; name: string; phone: string; dob: string | null; gender: string | null; address: string | null; emergency_contact_name: string | null; emergency_contact_phone: string | null; notes: string | null };
@@ -51,42 +51,44 @@ export default function PatientProfilePage() {
     setEditOpen(false);
     setSaving(false);
   }
-  const crumb = patient?.patient_number ?? params.patientNumber;
-  if (loading) return <AppShell active="Patients" crumb={crumb}><div className="empty-state">Loading patient history…</div></AppShell>;
-  if (!patient) return <AppShell active="Patients" crumb={crumb}><div className="panel empty-state"><h2>Patient not found</h2><p>Check the patient ID, or find them in the directory.</p><button className="secondary-button" onClick={() => router.push("/patients")}>Open patient directory</button></div></AppShell>;
+  if (loading) return <AppShell active="Patients"><div className="empty-state">Loading patient history…</div></AppShell>;
+  if (!patient) return <AppShell active="Patients"><div className="empty-state"><h2>Patient not found</h2><p>Check the patient ID, or find them in the directory.</p><button className="secondary-button" onClick={() => router.push("/patients")}>Open patient directory</button></div></AppShell>;
   return (
-    <AppShell active="Patients" crumb={crumb}>
-      {isDoctor && <button className="back-link" onClick={() => router.push("/patients")}>← Back to patients</button>}
-      <div className="profile-hero">
-        <div className="patient-avatar blue large-avatar">{initials(patient.name)}</div>
-        <div className="profile-title"><p className="eyebrow">Patient profile</p><h1>{patient.name}</h1><p className="subheading">{patient.patient_number} · {ageGender(patient.dob, patient.gender)}</p></div>
-        {isDoctor && <div className="profile-actions"><button className="secondary-button" onClick={() => setEditOpen(true)}>Edit patient</button><button className="primary-button" onClick={() => router.push(`/visits/new?patient=${patient.patient_number}`)}>＋ Start new visit</button></div>}
-      </div>
-      <div className="profile-details">
-        <div><span>Phone</span><strong>{patient.phone}</strong></div>
-        <div><span>Date of birth</span><strong>{patient.dob ? shortDate(patient.dob) : "Not recorded"}</strong></div>
-        <div><span>Address</span><strong>{patient.address || "Not recorded"}</strong></div>
-        <div><span>Emergency contact</span><strong>{[patient.emergency_contact_name, patient.emergency_contact_phone].filter(Boolean).join(" · ") || "Not recorded"}</strong></div>
-        {isDoctor && patient.notes && <div className="wide"><span>Notes</span><strong>{patient.notes}</strong></div>}
-      </div>
-      <section className="panel history-stack">
-        <div className="panel-heading"><div><h2>{isDoctor ? "Clinical history" : "Visit history"}</h2><p>{isDoctor ? "Newest visits first" : "Prescription and pharmacy information for this patient"}</p></div><span className="queue-badge">{visits.length} {visits.length === 1 ? "visit" : "visits"}</span></div>
-        {!visits.length && <div className="empty-state">No visits recorded yet.</div>}
-        {visits.map((visit) => (
-          <article className="history-visit" key={visit.id}>
-            <div className="visit-marker"><strong>#{visit.visit_number}</strong><span>{shortDate(visit.started_at)}</span></div>
-            <div>
-              <div className="history-grid">
-                {isDoctor && <div><span className="history-label">Consultation</span><p>{visit.consultation}</p></div>}
-                <div><span className="history-label">Prescription</span><p>{visit.prescription}</p><span className="history-value">Medicine {rupees(visit.value)} · Paid {rupees(visit.paid)} · Balance {rupees(Math.max(0, visit.value - visit.paid))}</span></div>
+    <AppShell active="Patients">
+      {isDoctor && <button className="back-link" onClick={() => router.push("/patients")}>Back to patients</button>}
+      <PageHeading title={patient.name} note={`${patient.patient_number}, ${ageGender(patient.dob, patient.gender).toLowerCase()}`} action={isDoctor ? <div className="actions"><button className="secondary-button" onClick={() => setEditOpen(true)}>Edit details</button><button className="primary-button" onClick={() => router.push(`/visits/new?patient=${patient.patient_number}`)}>Start visit</button></div> : undefined} />
+      <dl className="details">
+        <div><dt>Phone</dt><dd>{patient.phone}</dd></div>
+        <div><dt>Date of birth</dt><dd>{patient.dob ? shortDate(patient.dob) : "Not recorded"}</dd></div>
+        <div><dt>Address</dt><dd>{patient.address || "Not recorded"}</dd></div>
+        <div><dt>Emergency contact</dt><dd>{[patient.emergency_contact_name, patient.emergency_contact_phone].filter(Boolean).join(", ") || "Not recorded"}</dd></div>
+        {isDoctor && patient.notes && <div><dt>Notes</dt><dd>{patient.notes}</dd></div>}
+      </dl>
+      <section>
+        <div className="section-heading"><h2>Visits</h2></div>
+        {!visits.length && <p className="empty-state">No visits yet.</p>}
+        {visits.map((visit) => {
+          const balance = Math.max(0, visit.value - visit.paid);
+          return (
+            <article className="visit-entry" key={visit.id}>
+              <header><h3>{shortDate(visit.started_at)}</h3><p>Visit {visit.visit_number}{visit.status !== "completed" && `, ${label(visit.status).toLowerCase()}`}</p></header>
+              <div className="visit-notes">
+                {isDoctor && <p>{visit.consultation}</p>}
+                <h4>Prescription</h4>
+                <p>{visit.prescription}</p>
               </div>
-              <div className="history-footer"><span className={`pill ${visit.status}`}>Visit {label(visit.status).toLowerCase()}</span><span className={`pill ${visit.dispatch}`}>Pharmacy {label(visit.dispatch).toLowerCase()}</span></div>
-            </div>
-          </article>
-        ))}
+              <dl className="visit-bill">
+                <div><dt>Medicine</dt><dd>{rupees(visit.value)}</dd></div>
+                <div><dt>Paid</dt><dd>{rupees(visit.paid)}</dd></div>
+                <div className={balance ? "due" : undefined}><dt>Balance</dt><dd>{rupees(balance)}</dd></div>
+                <div className={visit.dispatch === "pending" || visit.dispatch === "processing" ? "due" : undefined}><dt>Pharmacy</dt><dd>{label(visit.dispatch)}</dd></div>
+              </dl>
+            </article>
+          );
+        })}
       </section>
       {editOpen && (
-        <Modal eyebrow="Patient records" title="Edit patient" onClose={() => setEditOpen(false)}>
+        <Modal title="Edit details" onClose={() => setEditOpen(false)}>
           <form className="patient-form" onSubmit={updatePatient}>
             <label>Full name<input value={editForm.name} onChange={(event) => setEditForm({ ...editForm, name: event.target.value })} required /></label>
             <label>Phone number<input value={editForm.phone} onChange={(event) => setEditForm({ ...editForm, phone: event.target.value })} required inputMode="tel" /></label>

@@ -4,7 +4,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AppShell, PageHeading } from "@/components/app-shell";
 import { Modal } from "@/components/modal";
-import { initials, label, LOAD_ERROR, shortDate } from "@/lib/format";
+import { label, LOAD_ERROR } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
 type Patient = { id: string; patient_number: string; name: string; phone: string };
@@ -61,25 +61,27 @@ export default function AppointmentsPage() {
   }
 
   const today = new Date().toLocaleDateString("en-CA");
+  const days = Array.from(new Set(appointments.map((item) => item.date)));
   return (
     <AppShell active="Appointments">
-      <PageHeading eyebrow="Clinic calendar" title="Appointments" description="Today’s schedule and the visits coming up next." action={<button className="primary-button" onClick={() => setOpen(true)}>＋ New appointment</button>} />
+      <PageHeading title="Appointments" action={<button className="primary-button" onClick={() => setOpen(true)}>New appointment</button>} />
       {loadError && <p className="form-error page-error" role="alert">{loadError}</p>}
-      <section className="panel appointments-page-panel">
-        <div className="panel-heading"><div><h2>Upcoming appointments</h2><p>From today onwards</p></div><span className="queue-badge">{appointments.length} total</span></div>
-        {appointments.map((item) => (
-          <div className="appointment-page-row" key={item.id}>
-            <time dateTime={`${item.date}T${item.time}`}><strong>{item.time}</strong><span>{item.date === today ? "Today" : shortDate(item.date)}</span></time>
-            <div className="patient-avatar small blue">{initials(item.patient)}</div>
-            <div className="appointment-person"><strong>{item.patient}</strong><span>{item.patientId} · {item.reason}</span></div>
-            <span className={`pill ${item.status}`}>{label(item.status)}</span>
-            {["completed", "cancelled", "no_show"].includes(item.status) ? <span /> : <button className="process-button" onClick={() => router.push(`/visits/new?patient=${encodeURIComponent(item.patientId)}&appointment=${encodeURIComponent(item.id)}`)}>Open visit →</button>}
-          </div>
-        ))}
-        {!appointments.length && <div className="empty-state">{loading ? "Loading appointments…" : "No upcoming appointments."}</div>}
-      </section>
+      {days.map((day) => (
+        <section key={day}>
+          <div className="section-heading"><h2>{day === today ? "Today" : new Date(`${day}T00:00:00`).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</h2></div>
+          {appointments.filter((item) => item.date === day).map((item) => (
+            <div className="register-row" key={item.id}>
+              <time dateTime={`${item.date}T${item.time}`}>{item.time}</time>
+              <div><strong>{item.patient}</strong><span>{item.patientId}, {item.reason}</span></div>
+              <span className={`status ${item.status}`}>{label(item.status)}</span>
+              {["completed", "cancelled", "no_show"].includes(item.status) ? <span /> : <button className="row-button" onClick={() => router.push(`/visits/new?patient=${encodeURIComponent(item.patientId)}&appointment=${encodeURIComponent(item.id)}`)}>Open visit</button>}
+            </div>
+          ))}
+        </section>
+      ))}
+      {!appointments.length && <p className="empty-state">{loading ? "Loading appointments…" : "No upcoming appointments."}</p>}
       {open && (
-        <Modal eyebrow="Schedule" title="New appointment" description="Book a patient for a consultation." onClose={() => setOpen(false)}>
+        <Modal title="New appointment" onClose={() => setOpen(false)}>
           <form className="patient-form" onSubmit={createAppointment}>
             <label>Patient<select value={patientId} onChange={(event) => setPatientId(event.target.value)} required><option value="">Select patient</option>{patients.map((patient) => <option value={patient.id} key={patient.id}>{patient.name} · {patient.patient_number}</option>)}</select></label>
             <div className="form-pair"><label>Date<input type="date" min={today} value={date} onChange={(event) => setDate(event.target.value)} required /></label><label>Time<input type="time" value={time} onChange={(event) => setTime(event.target.value)} required /></label></div>

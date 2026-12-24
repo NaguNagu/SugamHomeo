@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppShell, PageHeading, Stat } from "@/components/app-shell";
+import { AppShell, PageHeading, Figure } from "@/components/app-shell";
 import { label, LOAD_ERROR, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
@@ -39,21 +39,21 @@ export default function PaymentsPage() {
   }, [router]);
   return (
     <AppShell active="Payments">
-      <PageHeading eyebrow="Transaction history" title="Payments" description="Every payment stays attached to the visit it was received for." />
+      <PageHeading title="Payments" />
       {loadError && <p className="form-error page-error" role="alert">{loadError}</p>}
-      <div className="stats-grid">
-        <Stat label="Received today" value={rupees(totals.today)} detail="Since midnight" icon="payments" tone="green" />
-        <Stat label="Received this month" value={rupees(totals.month)} detail="Month to date" icon="calendar" tone="blue" />
-        <Stat label="Total received" value={rupees(totals.all)} detail="All recorded payments" icon="reports" tone="gold" />
-        <Stat label="Transactions" value={String(totals.count)} detail="All recorded payments" icon="check" tone="maroon" />
-      </div>
-      <section className="panel payments-panel">
-        <div className="panel-heading"><div><h2>Recent payments</h2><p>Newest first, up to 100</p></div></div>
-        <div className="payment-table">
-          <div className="payment-head"><span>Patient</span><span>Visit</span><span>Method</span><span>Received</span><span>Amount</span></div>
-          {payments.map((payment) => <div className="payment-row" key={payment.id}><div><strong>{payment.patient}</strong><span>{payment.patientId}</span></div><span>{payment.visit}</span><span>{payment.method}</span><span className="payment-date">{payment.receivedAt}</span><strong>{rupees(payment.amount)}</strong></div>)}
-        </div>
-        {!payments.length && <div className="empty-state">{loading ? "Loading transactions…" : "No payments recorded yet."}</div>}
+      <dl className="figures">
+        <Figure label="Today" value={rupees(totals.today)} />
+        <Figure label="This month" value={rupees(totals.month)} />
+        <Figure label="All time" value={rupees(totals.all)} />
+        <Figure label="Payments recorded" value={String(totals.count)} />
+      </dl>
+      <section>
+        <div className="section-heading"><h2>Latest 100 payments</h2></div>
+        {payments.length > 0 && <div className="table payment-table">
+          <div className="table-head"><span>Received</span><span>Patient</span><span>Visit</span><span>Method</span><span>Amount</span></div>
+          {payments.map((payment) => <div className="table-row" key={payment.id}><span>{payment.receivedAt}</span><div><strong>{payment.patient}</strong><span>{payment.patientId}</span></div><span>{payment.visit}</span><span>{payment.method}</span><strong>{rupees(payment.amount)}</strong></div>)}
+        </div>}
+        {!payments.length && <p className="empty-state">{loading ? "Loading payments…" : "No payments recorded yet."}</p>}
       </section>
     </AppShell>
   );

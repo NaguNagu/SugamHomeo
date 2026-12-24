@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AppShell, PageHeading, Stat } from "@/components/app-shell";
+import { AppShell, PageHeading, Figure } from "@/components/app-shell";
 import { firstOf, LOAD_ERROR, rupees } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
@@ -35,14 +35,14 @@ export default function ReportsPage() {
   }, [router]);
   return (
     <AppShell active="Reports">
-      <PageHeading eyebrow="Practice insights" title="Reports" description="Totals across all of your clinic’s records." />
+      <PageHeading title="Reports" note="All clinic records to date" />
       {loadError && <p className="form-error page-error" role="alert">{loadError}</p>}
-      <div className="stats-grid">
-        <Stat label="Total patients" value={metrics.patients} detail="Registered in the clinic" icon="patients" tone="blue" />
-        <Stat label="Total visits" value={metrics.visits} detail="All recorded visits" icon="calendar" tone="maroon" />
-        <Stat label="Payments received" value={metrics.payments} detail="Across all visits" icon="payments" tone="green" />
-        <Stat label="Outstanding" value={metrics.outstanding} detail="Medicine value not yet paid" icon="clock" tone="gold" />
-      </div>
+      <dl className="figures">
+        <Figure label="Patients" value={metrics.patients} />
+        <Figure label="Visits" value={metrics.visits} />
+        <Figure label="Payments received" value={metrics.payments} />
+        <Figure label="Payments due" value={metrics.outstanding} />
+      </dl>
     </AppShell>
   );
 }
