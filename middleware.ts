@@ -26,4 +26,4 @@ export async function middleware(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sugam-logo.png|sugam-sign.png|api/transcribe|api/health).*)"] };
+export const config = { matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.json|sugam-logo.png|api/transcribe|api/health).*)"] };

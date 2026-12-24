@@ -3,15 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { AppShell, PageHeading, Figure } from "@/components/app-shell";
+import { AppShell, PageHeading, Stat } from "@/components/app-shell";
+import { Icon, IconName } from "@/components/icon";
 import { Modal } from "@/components/modal";
-import { ageGender, firstOf, label, LOAD_ERROR, rupees, shortDate } from "@/lib/format";
+import { ageGender, firstOf, initials, label, LOAD_ERROR, rupees, shortDate, tones } from "@/lib/format";
 import { supabase } from "@/lib/supabase";
 
-type Patient = { name: string; id: string; details: string; phone: string; updated: string };
-type TodayAppointment = { appointmentId: string; name: string; id: string; reason: string; time: string; status: string };
+type Patient = { name: string; id: string; details: string; phone: string; updated: string; tone: string };
+type TodayAppointment = { appointmentId: string; name: string; id: string; reason: string; time: string; status: string; tone: string };
 type DashboardStats = { appointments: number; waiting: number; completed: number; pharmacy: number; pendingAmount: number };
-type ActivityItem = { id: string; title: string; time: string };
+type ActivityItem = { id: string; title: string; time: string; icon: IconName; tone: string };
 
 const entityNames: Record<string, string> = { patients: "Patient record", appointments: "Appointment", visits: "Visit", consultations: "Consultation note", prescriptions: "Prescription", payments: "Payment", medication_dispatches: "Pharmacy dispatch" };
 const actionNames: Record<string, string> = { insert: "added", update: "updated", delete: "removed" };
@@ -20,6 +21,7 @@ export default function Home() {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [notice, setNotice] = useState("");
+  const [displayName, setDisplayName] = useState("");
   const [today, setToday] = useState<Date | null>(null);
   const [loadError, setLoadError] = useState("");
   const [livePatients, setLivePatients] = useState<Patient[] | null>(null);
@@ -38,8 +40,9 @@ export default function Home() {
       if (!supabase) return;
       const { data: sessionData } = await supabase.auth.getSession();
       if (!sessionData.session) { router.replace("/login"); return; }
-      const { data: profile } = await supabase.from("profiles").select("role").eq("id", sessionData.session.user.id).maybeSingle();
+      const { data: profile } = await supabase.from("profiles").select("role,full_name").eq("id", sessionData.session.user.id).maybeSingle();
       if (profile?.role === "pharmacist") { router.replace("/pharmacy"); return; }
+      if (profile?.full_name?.trim()) setDisplayName(profile.full_name.trim());
       const [patientResult, appointmentResult, completedResult, dispatchResult, billingResult, activityResult] = await Promise.all([
         supabase.from("patients").select("patient_number,name,phone,dob,gender,updated_at").order("updated_at", { ascending: false }).limit(20),
         supabase.from("appointments").select("id,appointment_time,status,reason,patients!inner(name,patient_number)").eq("appointment_date", new Date().toLocaleDateString("en-CA")).order("appointment_time", { ascending: true }),
@@ -50,21 +53,22 @@ export default function Home() {
       ]);
       if (!mounted) return;
       if ([patientResult, appointmentResult, completedResult, dispatchResult, billingResult, activityResult].some((result) => result.error)) setLoadError(LOAD_ERROR);
-      setLivePatients((patientResult.data || []).map((patient) => ({
+      setLivePatients((patientResult.data || []).map((patient, index) => ({
         name: patient.name,
         id: patient.patient_number,
         details: ageGender(patient.dob, patient.gender),
         phone: patient.phone,
         updated: shortDate(patient.updated_at),
+        tone: tones[index % 4],
       })));
       const appointmentRows = (appointmentResult.data || []) as any[];
-      setLiveAppointments(appointmentRows.map((item) => ({ appointmentId: item.id, name: item.patients.name, id: item.patients.patient_number, reason: item.reason || "Consultation", time: item.appointment_time.slice(0, 5), status: item.status })));
+      setLiveAppointments(appointmentRows.map((item, index) => ({ appointmentId: item.id, name: item.patients.name, id: item.patients.patient_number, reason: item.reason || "Consultation", time: item.appointment_time.slice(0, 5), status: item.status, tone: tones[index % 4] })));
       const pendingAmount = ((billingResult.data || []) as any[]).reduce((total, visit) => {
         const paid = (visit.payments || []).reduce((sum: number, payment: { amount: number }) => sum + Number(payment.amount || 0), 0);
         return total + Math.max(0, Number(firstOf<any>(visit.prescriptions)?.medicine_value || 0) - paid);
       }, 0);
       setStats({ appointments: appointmentRows.length, waiting: appointmentRows.filter((item) => ["waiting", "consulting"].includes(item.status)).length, completed: completedResult.count || 0, pharmacy: dispatchResult.count || 0, pendingAmount });
-      setActivity((activityResult.data || []).map((item) => ({ id: item.id, title: `${entityNames[item.entity_type] || label(item.entity_type)} ${actionNames[item.action] || item.action}`, time: new Date(item.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) })));
+      setActivity((activityResult.data || []).map((item, index) => ({ id: item.id, title: `${entityNames[item.entity_type] || label(item.entity_type)} ${actionNames[item.action] || item.action}`, time: new Date(item.created_at).toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }), icon: item.action === "insert" ? "plus" : "pencil", tone: tones[index % 4] })));
     }
     loadPatients();
     return () => { mounted = false; };
@@ -80,6 +84,8 @@ export default function Home() {
 
   const directoryPatients = useMemo(() => livePatients ?? [], [livePatients]);
   const dashboardAppointments = liveAppointments ?? [];
+  const hour = today?.getHours() ?? 9;
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
   const filteredPatients = useMemo(() => {
     const value = query.trim().toLowerCase();
@@ -96,56 +102,60 @@ export default function Home() {
     const { data: createdPatient, error } = await supabase.from("patients").insert({ name: newPatientName, phone: newPatientPhone, gender: newPatientGender || null, created_by: sessionData.session.user.id }).select("patient_number").single();
     const patientNumber = createdPatient?.patient_number || "new record";
     if (error) setNotice("Could not create the patient record. Please try again.");
-    else { setShowNewPatient(false); setLivePatients((current) => [{ name: newPatientName, id: patientNumber, details: ageGender(null, newPatientGender), phone: newPatientPhone, updated: shortDate(new Date().toISOString()) }, ...(current || [])]); setNotice(`${newPatientName} added as ${patientNumber}.`); setNewPatientName(""); setNewPatientPhone(""); setNewPatientGender(""); }
+    else { setShowNewPatient(false); setLivePatients((current) => [{ name: newPatientName, id: patientNumber, details: ageGender(null, newPatientGender), phone: newPatientPhone, updated: shortDate(new Date().toISOString()), tone: "blue" }, ...(current || [])]); setNotice(`${newPatientName} added as ${patientNumber}.`); setNewPatientName(""); setNewPatientPhone(""); setNewPatientGender(""); }
     setSavingPatient(false); window.setTimeout(() => setNotice(""), 3000);
   }
 
   return (
     <AppShell active="Overview">
-      <PageHeading title={today ? today.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" }) : "Today"} action={<button className="primary-button" onClick={() => setShowNewPatient(true)}>New patient</button>} />
+      <PageHeading eyebrow={today ? today.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "Today"} title={displayName ? `${greeting}, ${displayName}` : greeting} description="Here’s what’s happening at your clinic today." action={<button className="primary-button" onClick={() => setShowNewPatient(true)}>＋ New patient</button>} />
       {loadError && <p className="form-error page-error" role="alert">{loadError}</p>}
 
-      <dl className="figures">
-        <Figure label="Appointments today" value={String(stats.appointments)} />
-        <Figure label="Waiting now" value={String(stats.waiting)} due={stats.waiting > 0} />
-        <Figure label="To dispatch" value={String(stats.pharmacy)} due={stats.pharmacy > 0} />
-        <Figure label="Payments due" value={rupees(stats.pendingAmount)} due={stats.pendingAmount > 0} />
-        <Figure label="Visits completed" value={String(stats.completed)} />
-      </dl>
+      <div className="stats-grid">
+        <Stat label="Today’s appointments" value={String(stats.appointments)} detail="Scheduled for today" icon="calendar" tone="blue" />
+        <Stat label="Waiting now" value={String(stats.waiting)} detail="Waiting or consulting" icon="clock" tone="maroon" />
+        <Stat label="Consultations completed" value={String(stats.completed)} detail="All recorded visits" icon="check" tone="green" />
+        <Stat label="Pending pharmacy" value={String(stats.pharmacy)} detail={`Payments due ${rupees(stats.pendingAmount)}`} icon="pharmacy" tone="gold" />
+      </div>
 
-      <div className="day">
-        <section>
-          <div className="section-heading"><h2>Today’s appointments</h2><Link href="/appointments">All appointments</Link></div>
-          {dashboardAppointments.map((item) => (
-            <div className="register-row" key={item.appointmentId}>
-              <time>{item.time}</time>
-              <div><strong>{item.name}</strong><span>{item.id}, {item.reason}</span></div>
-              <span className={`status ${item.status}`}>{label(item.status)}</span>
-              {["completed", "cancelled", "no_show"].includes(item.status) ? <span /> : <button className="row-button" onClick={() => router.push(`/visits/new?patient=${encodeURIComponent(item.id)}&appointment=${encodeURIComponent(item.appointmentId)}`)}>Open visit</button>}
-            </div>
-          ))}
-          {!dashboardAppointments.length && <p className="empty-state">{liveAppointments ? "No appointments today." : "Loading appointments…"}</p>}
+      <div className="workspace-grid">
+        <section className="panel appointments-panel">
+          <div className="panel-heading"><div><h2>Today’s appointments</h2><p>{dashboardAppointments.length ? "In order of time" : "Your schedule for the day"}</p></div></div>
+          <div className="appointment-list">
+            {dashboardAppointments.map((item) => <Appointment item={item} key={item.appointmentId} onAction={() => router.push(`/visits/new?patient=${encodeURIComponent(item.id)}&appointment=${encodeURIComponent(item.appointmentId)}`)} />)}
+            {!dashboardAppointments.length && <div className="empty-state">{liveAppointments ? "No appointments for today." : "Loading appointments…"}</div>}
+          </div>
+          <Link className="panel-footer-button" href="/appointments">View all appointments →</Link>
         </section>
-        <section>
-          <div className="section-heading"><h2>Latest changes</h2></div>
-          {activity.map((item) => <div className="change-row" key={item.id}><span>{item.title}</span><time>{item.time}</time></div>)}
-          {!activity.length && <p className="empty-state">Nothing recorded yet.</p>}
+        <section className="panel history-panel">
+          <div className="panel-heading"><div><h2>Recent activity</h2><p>Latest changes to clinic records</p></div></div>
+          <div className="timeline">
+            {activity.map((item) => <Activity key={item.id} item={item} />)}
+            {!activity.length && <div className="empty-state">Visits, payments and dispatches will appear here as they are recorded.</div>}
+          </div>
+          <Link className="panel-footer-button" href="/reports">Open reports →</Link>
         </section>
       </div>
 
-      <section>
-        <div className="section-heading"><h2>Recent patients</h2><Link href="/patients">All patients</Link></div>
-        <input type="search" className="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Find by name, number or phone" aria-label="Search recent patients" />
-        {filteredPatients.length > 0 && <div className="table patient-table">
-          <div className="table-head"><span>Number</span><span>Name</span><span>Phone</span><span>Age and gender</span><span>Updated</span></div>
-          {filteredPatients.map((patient) => <Link className="table-row" key={patient.id} href={`/patients/${patient.id}`}><span>{patient.id}</span><strong>{patient.name}</strong><span>{patient.phone}</span><span>{patient.details}</span><span className="wide-only">{patient.updated}</span></Link>)}
-        </div>}
-        {!filteredPatients.length && <p className="empty-state">{!livePatients ? "Loading patients…" : query ? `No recent patients match “${query}”.` : "No patients yet. Add the first one with New patient."}</p>}
+      <section className="panel patients-panel">
+        <div className="panel-heading"><div><h2>Recent patients</h2><p>The 20 most recently updated records.</p></div><Link className="text-button" href="/patients">All patients →</Link></div>
+        <label className="search-box"><Icon name="search" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search by name, ID or phone" aria-label="Search recent patients" /></label>
+        <div className="patient-table">
+          <div className="table-row table-head"><span>Patient</span><span>Phone</span><span>Age / gender</span><span>Last updated</span><span /></div>
+          {filteredPatients.map((patient) => (
+            <Link className="table-row" key={patient.id} href={`/patients/${patient.id}`}>
+              <div className="patient-cell"><div className={`patient-avatar ${patient.tone}`}>{initials(patient.name)}</div><div><strong>{patient.name}</strong><span>{patient.id}</span></div></div>
+              <span className="contact-cell">{patient.phone}</span><span className="visit-cell">{patient.details}</span><span className="visit-cell">{patient.updated}</span><span className="row-arrow" aria-hidden="true">→</span>
+            </Link>
+          ))}
+        </div>
+        {!filteredPatients.length && <div className="empty-state">{!livePatients ? "Loading patients…" : query ? `No recent patients match “${query}”.` : "No patients yet. Add your first patient to begin."}</div>}
       </section>
+      <footer className="clinic-footer"><span>176, Trichy Main Rd · Salem, Tamil Nadu 636006</span><span>9343711359 &nbsp;·&nbsp; 7204744400</span></footer>
 
       {notice && <div className="toast" role="status">{notice}</div>}
       {showNewPatient && (
-        <Modal title="New patient" onClose={() => setShowNewPatient(false)}>
+        <Modal eyebrow="Patient records" title="Add a new patient" description="Start the patient’s record with their basic details." onClose={() => setShowNewPatient(false)}>
           <form onSubmit={createPatient} className="patient-form">
             <label>Full name<input value={newPatientName} onChange={(event) => setNewPatientName(event.target.value)} required /></label>
             <label>Phone number<input value={newPatientPhone} onChange={(event) => setNewPatientPhone(event.target.value)} required type="tel" /></label>
@@ -156,4 +166,12 @@ export default function Home() {
       )}
     </AppShell>
   );
+}
+
+function Appointment({ item, onAction }: { item: TodayAppointment; onAction: () => void }) {
+  return <div className="appointment-row"><span className="appointment-time">{item.time}</span><div className={`patient-avatar small ${item.tone}`}>{initials(item.name)}</div><div className="appointment-person"><strong>{item.name}</strong><span>{item.id} · {item.reason}</span></div><span className={`pill ${item.status}`}>{label(item.status)}</span>{["completed", "cancelled", "no_show"].includes(item.status) ? <span className="row-arrow" /> : <button className="row-arrow" onClick={onAction} aria-label={`Open visit for ${item.name}`}>→</button>}</div>;
+}
+
+function Activity({ item }: { item: ActivityItem }) {
+  return <div className="activity-row"><span className={`activity-icon ${item.tone}`}><Icon name={item.icon} size={15} /></span><div><strong>{item.title}</strong></div><time>{item.time}</time></div>;
 }
